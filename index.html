@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Everi Labs — Prosthetics &amp; Orthotics AI</title>
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Subtle Everi clinical dot-grid canvas backdrop -->
+    <div class="bg-grid" aria-hidden="true"></div>
+
+    <!-- Preloader with Everi Labs bars -->
+    <div class="loader" id="loader" aria-hidden="true">
+      <svg class="ld-mark" viewBox="0 0 64 56" fill="none">
+        <rect class="ld-bar" x="12" y="4" width="44" height="8" rx="4" />
+        <rect class="ld-bar" x="4" y="18" width="38" height="8" rx="4" />
+        <rect class="ld-bar" x="8" y="32" width="32" height="8" rx="4" />
+        <rect class="ld-bar" x="16" y="46" width="40" height="8" rx="4" />
+      </svg>
+      <span class="ld-txt" id="loader-txt">Loading marble scan</span>
+    </div>
+
+    <!-- Subtle calligraphic sweep behind the marble sculpture -->
+    <svg class="sig" id="sig" viewBox="0 0 1720 760" aria-hidden="true">
+      <g id="sig-rot">
+        <path
+          id="sig-glow"
+          d="M 480 120 C 492 260, 488 435, 458 565 C 425 702, 240 735, 110 645 C 12 575, 42 465, 228 390 C 470 292, 855 210, 1185 152 C 1245 142, 1125 182, 1082 142 C 1030 92, 1110 68, 1142 152 C 1172 232, 1192 382, 1255 375 C 1318 368, 1345 258, 1388 228 C 1418 208, 1430 288, 1475 272 C 1515 258, 1555 155, 1615 148 C 1658 142, 1665 188, 1682 152 C 1698 118, 1706 78, 1715 58"
+        />
+        <path
+          id="sig-path"
+          d="M 480 120 C 492 260, 488 435, 458 565 C 425 702, 240 735, 110 645 C 12 575, 42 465, 228 390 C 470 292, 855 210, 1185 152 C 1245 142, 1125 182, 1082 142 C 1030 92, 1110 68, 1142 152 C 1172 232, 1192 382, 1255 375 C 1318 368, 1345 258, 1388 228 C 1418 208, 1430 288, 1475 272 C 1515 258, 1555 155, 1615 148 C 1658 142, 1665 188, 1682 152 C 1698 118, 1706 78, 1715 58"
+        />
+      </g>
+    </svg>
+
+    <!-- Full-viewport transparent Three.js WebGL canvas -->
+    <canvas id="c" aria-hidden="true"></canvas>
+
+    <!-- Pixel-synced 21st.dev Hand-to-Card Light-Blue Dot Flow & Animated Beam Canvas -->
+    <canvas id="flow-canvas" aria-hidden="true"></canvas>
+
+    <!-- Floating 21st.dev Spotlight + Border-Beam Everi Info Cards -->
+    <div class="cards-stage" id="cards-stage" aria-live="polite">
+      <div id="data-cards-root"></div>
+    </div>
+
+    <!-- Top navigation bar -->
+    <header class="topbar">
+      <a class="mark" href="#" id="home" aria-label="Everi Labs, home">
+        <svg class="logo-bars" viewBox="0 0 64 56" fill="none" aria-hidden="true">
+          <rect x="12" y="4" width="44" height="8" rx="4" fill="#0068b8" />
+          <rect x="4" y="18" width="38" height="8" rx="4" fill="#0068b8" />
+          <rect x="8" y="32" width="32" height="8" rx="4" fill="#0068b8" />
+          <rect x="16" y="46" width="40" height="8" rx="4" fill="#0068b8" />
+        </svg>
+        <span class="logo-word">Everi<br />Labs</span>
+      </a>
+
+      <div class="col col-go" data-go="about" title="About Everi Labs">
+        <span class="k">Platform:</span>
+        <span class="v">Prosthetics &amp; Orthotics AI, <a href="https://www.everilabs.com" target="_blank" rel="noopener">Everi</a></span>
+      </div>
+
+      <div class="col col-place col-go" data-go="about" title="About Everi Labs">
+        <span class="k">Status:</span>
+        <span class="v">HIPAA &amp; SOC 2 Ready (<time id="clock" class="clock">10:30</time>)</span>
+      </div>
+
+      <div class="col col-nav">
+        <span class="k">Navigation:</span>
+        <span class="v">
+          <button type="button" id="selected-open">Platform</button>,
+          <button type="button" id="work-open">Workflow</button>,
+          <button type="button" id="about-open">About</button>,
+          <button type="button" id="contact-open">Book a demo</button>
+        </span>
+      </div>
+
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="mnav">
+        <span>Menu</span>
+      </button>
+    </header>
+
+    <!-- Mobile navigation dropdown -->
+    <nav class="mnav" id="mnav" aria-label="Mobile navigation">
+      <div class="mnav-links">
+        <button type="button" data-mnav="selected">Platform</button>
+        <button type="button" data-mnav="work">Workflow</button>
+        <button type="button" data-mnav="about">About</button>
+        <button type="button" data-mnav="contact">Book a demo</button>
+      </div>
+      <p class="mnav-lead">
+        Everi is the secure AI platform built to manage your O&amp;P reimbursement lifecycle — from intake to claim. Scroll to watch prosthetic data become clinical intelligence.
+      </p>
+    </nav>
+
+    <!-- Hero overlay removed per request so the 3D marble Venus & scattered light-blue limbs stand unobstructed -->
+
+    <!-- Active scrolling bar while descending -->
+    <div class="flybar" id="flybar">
+      <button type="button" class="now" id="now-btn" aria-label="Open current workflow stage">
+        <span class="now-i" id="now-i">001</span>
+        <span class="now-txt">
+          <span class="now-t" id="now-t">Automated O&amp;P Intake</span>
+          <span class="now-s" id="now-s">Referral &amp; Medicare Extraction</span>
+        </span>
+      </button>
+
+      <div class="flyright">
+        <div class="depth-track" aria-hidden="true"><div class="depth-fill" id="depth-fill"></div></div>
+        <span id="fly-count">1 of 6 stages</span>
+        <button type="button" id="back">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 6.5 2 4l2.5-2.5M2 4h7a4 4 0 1 1 0 8H5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Back to top
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom-right links (visible when About or Contact is open) -->
+    <div class="social" id="social">
+      <span class="k">Everi Labs:</span>
+      <span class="v">
+        <a href="https://www.everilabs.com" target="_blank" rel="noopener">Website</a>,
+        <a href="https://www.everilabs.com" target="_blank" rel="noopener">Security</a>,
+        <a href="https://www.everilabs.com" target="_blank" rel="noopener">LinkedIn</a>
+      </span>
+    </div>
+
+    <!-- Frosted Everi glass left drawer (.box) -->
+    <aside class="box" id="box" data-view="" aria-label="Details">
+      <!-- Platform / Selected View -->
+      <section class="view v-selected" aria-label="Everi Platform">
+        <div class="v-head">
+          <button type="button" class="back-link" data-close>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>Close</span>
+          </button>
+          <span class="src">How Everi works</span>
+        </div>
+        <div class="p-scroll">
+          <h2>From intake to claim.</h2>
+          <p class="desc">Every stage of the O&amp;P reimbursement lifecycle, connected directly to the upper- and lower-limb data prosthetics. Pick any module to glide straight to it.</p>
+          <ul class="sel-list" id="sel-list"></ul>
+          <p class="sel-foot">
+            Or scroll smoothly down the canvas to watch the prosthetic arm &amp; leg data points stream into live Everi cards —
+            <button type="button" class="sel-all" id="sel-descend">start the descent</button>.
+          </p>
+        </div>
+      </section>
+
+      <!-- Module Detail View -->
+      <section class="view v-project" aria-label="Module details">
+        <div class="v-head">
+          <button type="button" class="back-link" data-close>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>Close</span>
+          </button>
+          <div class="v-acts">
+            <button type="button" class="back-link copy-link" id="copy-link">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6.5 9.5a3.2 3.2 0 0 0 4.5 0l1.8-1.8a3.2 3.2 0 0 0-4.5-4.5L7.2 4.3M9.5 6.5a3.2 3.2 0 0 0-4.5 0L3.2 8.3a3.2 3.2 0 0 0 4.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+              <span>Copy link</span>
+            </button>
+            <a class="link" id="proj-url" href="https://www.everilabs.com" target="_blank" rel="noopener">Explore Everi Labs</a>
+          </div>
+        </div>
+        <div class="p-scroll" id="proj-scroll">
+          <p class="p-kind" id="proj-kind"></p>
+          <h2 id="proj-title"></h2>
+          <p class="desc" id="proj-desc"></p>
+          <div class="gallery" id="proj-gallery"></div>
+          <div class="p-cta">
+            <div class="p-cta-txt">
+              <span class="p-cta-k">O&amp;P Documentation AI</span>
+              <h3 class="p-cta-t">See Everi on your clinic’s workflow.</h3>
+            </div>
+            <div class="p-cta-row">
+              <button type="button" class="p-cta-btn" data-open-contact>Book a demo</button>
+              <a class="p-cta-alt" href="https://www.everilabs.com" target="_blank" rel="noopener">Visit everilabs.com</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- About View -->
+      <section class="view v-about" aria-label="About Everi Labs">
+        <div class="v-head">
+          <button type="button" class="back-link" data-close>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>Close</span>
+          </button>
+          <span class="src">About Everi Labs</span>
+        </div>
+        <div class="p-scroll">
+          <h2>Prosthetics &amp; orthotics AI built for clinicians.</h2>
+          <p class="body">
+            Everi automates intake, translates clinical encounters into structured payer-ready documentation, slashes first-pass denials, and keeps your clinic ready before RAC or SMRC audits ever land.
+          </p>
+          <p class="body">
+            Inspired by classical form meeting clinical data: where marble fractures, structured intelligence completes the limb and powers the entire care lifecycle.
+          </p>
+
+          <div class="facts">
+            <div>
+              <p class="label">Core workflow</p>
+              <p>Intake, Eligibility Check, Evaluation Capture, Pre-Claim Audit, RAC/SMRC Defense</p>
+            </div>
+            <div>
+              <p class="label">Compliance</p>
+              <p>HIPAA compliant, BAA included, encrypted clinical workflows</p>
+            </div>
+            <div>
+              <p class="label">Sculpture</p>
+              <p>Louvre Venus de Milo 3D scan with live cobalt data-point prosthetics</p>
+            </div>
+            <div>
+              <p class="label">Get started</p>
+              <p><button type="button" class="sel-all" data-open-contact>Book a live clinic demo</button></p>
+            </div>
+          </div>
+
+          <div class="p-cta about-cta">
+            <div class="p-cta-txt">
+              <span class="p-cta-k">Ready to accelerate O&amp;P?</span>
+              <h3 class="p-cta-t">From intake to claim, effortlessly.</h3>
+            </div>
+            <div class="p-cta-row">
+              <button type="button" class="p-cta-btn" data-open-contact>Book a demo</button>
+              <a class="p-cta-alt" href="https://www.everilabs.com" target="_blank" rel="noopener">everilabs.com</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Book a Demo / Contact View -->
+      <section class="view v-contact" aria-label="Book a demo">
+        <div class="v-head">
+          <button type="button" class="back-link" data-close>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span>Close</span>
+          </button>
+          <span class="src">Book a demo</span>
+        </div>
+        <div class="p-scroll c-scroll">
+          <form class="cform" id="cform" novalidate>
+            <h2>See Everi Labs in action.</h2>
+            <p class="c-sub">Share a few details about your O&amp;P practice and we’ll walk through intake, charting, and audit defense tailored to your team.</p>
+
+            <div class="c-row">
+              <label class="field">
+                <span>Name</span>
+                <input type="text" name="name" required autocomplete="name" />
+              </label>
+              <label class="field">
+                <span>Work email</span>
+                <input type="email" name="email" required autocomplete="email" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Clinic or organization</span>
+              <input type="text" name="company" autocomplete="organization" />
+            </label>
+
+            <fieldset class="field">
+              <legend>Focus areas</legend>
+              <div class="chips">
+                <label class="chip"><input type="checkbox" name="need" value="Automated Intake" /><span>Automated Intake</span></label>
+                <label class="chip"><input type="checkbox" name="need" value="AI Transcription" /><span>AI Transcription</span></label>
+                <label class="chip"><input type="checkbox" name="need" value="Denial Prevention" /><span>Denial Prevention</span></label>
+                <label class="chip"><input type="checkbox" name="need" value="Audit Packets" /><span>Audit Packets</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset class="field">
+              <legend>Clinic size</legend>
+              <div class="chips">
+                <label class="chip"><input type="radio" name="size" value="1–5 clinicians" /><span>1–5 clinicians</span></label>
+                <label class="chip"><input type="radio" name="size" value="6–20 clinicians" /><span>6–20 clinicians</span></label>
+                <label class="chip"><input type="radio" name="size" value="20+ multi-site" /><span>20+ multi-site</span></label>
+              </div>
+            </fieldset>
+
+            <label class="field">
+              <span>Anything specific you’d like to see?</span>
+              <textarea name="message" required placeholder="Your EHR/PM workflow, documentation bottlenecks, or audit goals."></textarea>
+            </label>
+
+            <div class="c-foot">
+              <button type="submit" class="p-cta-btn c-send">Request demo</button>
+              <span class="c-note">Or visit <a href="https://www.everilabs.com" target="_blank" rel="noopener">everilabs.com</a></span>
+            </div>
+          </form>
+
+          <div class="c-done" id="c-done" hidden>
+            <h2>Demo request received.</h2>
+            <p class="c-sub">Thank you — the Everi Labs team will follow up shortly to schedule your walkthrough.</p>
+            <button type="button" class="back-link" id="c-reset">Submit another request</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Floating cursor tooltip pill -->
+    <div class="hud" id="hud" aria-hidden="true"></div>
+    <div class="copy-toast" id="copy-toast" role="status" aria-live="polite">Link copied</div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
