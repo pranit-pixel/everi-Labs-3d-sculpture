@@ -185,6 +185,14 @@ function lerp(a, b, t) {
   return a + (b - a) * t
 }
 
+// Write an inline style only when its value changes (avoids per-frame style recalcs).
+function setStyle(el, prop, value) {
+  const cache = el._styleCache || (el._styleCache = {})
+  if (cache[prop] === value) return
+  cache[prop] = value
+  el.style[prop] = value
+}
+
 // ---------------------------------------------------------------------------
 // Signature SVG Stroke Reveal
 // ---------------------------------------------------------------------------
@@ -551,9 +559,14 @@ function onResize() {
   ensemble.armDotMat.uniforms.uPixelRatio.value = dpr
   ensemble.legDotMat.uniforms.uPixelRatio.value = dpr
   flowEngine.resize()
+  for (const { el } of cardElements) el._measured = false
 }
 window.addEventListener('resize', onResize)
 onResize()
+// Web fonts change card heights once they arrive; re-measure then.
+document.fonts?.ready.then(() => {
+  for (const { el } of cardElements) el._measured = false
+})
 
 // ---------------------------------------------------------------------------
 // Update 21st.dev Floating Cards + Pixel-Exact Hand-to-Card Dot Flow Conversion!
@@ -583,11 +596,22 @@ function updateFloatingCards(p, timeSec) {
     // 21st.dev spring-lift crystallization right out of the converged light-blue dots
     const cardVis = smoothstep(0.38, 0.84, flowProgress)
 
+    // Only touch width / measure when it actually changes: writing a style and
+    // reading offsetWidth in the same frame forced a full layout per card per frame.
     const targetW = card.source === 'arm' ? armCardW : legCardW
-    if (!isNarrow) el.style.width = `${targetW}px`
-
-    const cardW = el.offsetWidth || targetW
-    const cardH = el.offsetHeight || 205
+    const wantW = isNarrow ? '' : `${targetW}px`
+    if (el._wantW !== wantW) {
+      el._wantW = wantW
+      el.style.width = wantW
+      el._measured = false
+    }
+    if (!el._measured) {
+      el._cardW = el.offsetWidth || targetW
+      el._cardH = el.offsetHeight || 205
+      el._measured = el.offsetWidth > 0
+    }
+    const cardW = el._cardW
+    const cardH = el._cardH
 
     let leftPx
     let topPx
@@ -618,7 +642,7 @@ function updateFloatingCards(p, timeSec) {
     })
 
     if (cardVis < 0.015 || state.activeView) {
-      el.style.opacity = '0'
+      setStyle(el, 'opacity', '0')
       el.classList.remove('is-live')
       continue
     }
@@ -631,11 +655,16 @@ function updateFloatingCards(p, timeSec) {
     const slideX = (card.side === 'left' ? 1 : -1) * inv * 32.0
     const scale = 0.92 + cardVis * 0.08
 
-    el.style.left = `${leftPx.toFixed(1)}px`
-    el.style.top = `${topPx.toFixed(1)}px`
-    el.style.opacity = cardVis.toFixed(3)
-    el.style.filter = blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : 'none'
-    el.style.transform = `perspective(1000px) translate3d(${slideX.toFixed(1)}px, ${liftPx.toFixed(1)}px, 0) rotateX(${tiltDeg.toFixed(2)}deg) scale(${scale.toFixed(3)})`
+    // Writes are skipped when nothing changed, so settled cards cost nothing.
+    setStyle(el, 'left', `${leftPx.toFixed(1)}px`)
+    setStyle(el, 'top', `${topPx.toFixed(1)}px`)
+    setStyle(el, 'opacity', cardVis.toFixed(3))
+    setStyle(el, 'filter', blurPx > 0.15 ? `blur(${blurPx.toFixed(1)}px)` : 'none')
+    setStyle(
+      el,
+      'transform',
+      `perspective(1000px) translate3d(${slideX.toFixed(1)}px, ${liftPx.toFixed(1)}px, 0) rotateX(${tiltDeg.toFixed(2)}deg) scale(${scale.toFixed(3)})`
+    )
     el.classList.toggle('is-live', cardVis > 0.5)
   }
 
@@ -758,6 +787,38 @@ function animate(now) {
   }
 
   // 8. Passive raycast tooltip HUD (doesn't move the statue — strictly read-only!)
+  //    Raycasting a 120k-triangle mesh + 20k points is expensive, so only pick
+  //    when the scene is at rest, the pointer has moved, and at most ~8x/second.
+  const sceneMoving =
+    state.scrollCurrent !== state.scrollTarget || state.dragAngle !== state.dragTarget || state.isDragging
+  if (sceneMoving) {
+    if (state.hoveredPart || hudEl.classList.contains('on')) {
+      state.hoveredPart = null
+      canvas.classList.remove('hot')
+      hudEl.classList.remove('on')
+    }
+    pickState.dirty = true
+  }
+  if (!sceneMoving && pickState.dirty && now - pickState.last > 120) {
+    pickState.dirty = false
+    pickState.last = now
+    pickHover()
+  }
+
+  renderer.render(scene, camera)
+}
+
+const pickState = { dirty: true, last: 0 }
+window.addEventListener('pointermove', (e) => {
+  pickState.dirty = true
+  // Keep the tooltip glued to the cursor between (throttled) picks.
+  if (hudEl.classList.contains('on')) {
+    hudEl.style.left = `${e.clientX}px`
+    hudEl.style.top = `${e.clientY}px`
+  }
+})
+
+function pickHover() {
   if (
     venusMeshGroup &&
     !state.isDragging &&
@@ -788,8 +849,6 @@ function animate(now) {
     canvas.classList.remove('hot')
     hudEl.classList.remove('on')
   }
-
-  renderer.render(scene, camera)
 }
 
 requestAnimationFrame(animate)

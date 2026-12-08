@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { capOpenBoundaries, fixInvertedTriangles } from './meshRepair.js'
 
 // ---------------------------------------------------------------------------
 // Deterministic noise & Gaussian dispersion for 21st.dev scattered particles
@@ -125,7 +126,10 @@ function createMuseumMarbleMaterial() {
     sheen: 0.20,
     sheenRoughness: 0.72,
     sheenColor: new THREE.Color(0xfff5e8),
-    side: THREE.FrontSide,
+    // Double-sided so any hairline crack left in the scan shows marble, not the page behind it.
+    side: THREE.DoubleSide,
+    // Keep the original shadow-map behaviour (back faces cast) to avoid self-shadow acne.
+    shadowSide: THREE.BackSide,
   })
 }
 
@@ -337,7 +341,7 @@ export function loadVenusEnsemble(onProgress) {
 
   const glbPromise = new Promise((resolve, reject) => {
     loader.load(
-      '/models/roman-statue-marble.glb',
+      `${import.meta.env.BASE_URL}models/roman-statue-marble.glb`,
       (gltf) => resolve(gltf),
       (ev) => {
         if (onProgress && ev.total > 0) onProgress(ev.loaded / ev.total)
@@ -346,7 +350,7 @@ export function loadVenusEnsemble(onProgress) {
     )
   })
 
-  const ptsPromise = fetch('/models/roman-statue-points.bin')
+  const ptsPromise = fetch(`${import.meta.env.BASE_URL}models/roman-statue-points.bin`)
     .then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return r.arrayBuffer()
@@ -357,6 +361,10 @@ export function loadVenusEnsemble(onProgress) {
     const body = gltf.scene
     body.traverse((obj) => {
       if (obj.isMesh) {
+        // Repair the scan: turn inside-out faces the right way round, then seal the
+        // cut shoulders, knee, foot base and crown so the body reads as solid stone.
+        fixInvertedTriangles(obj.geometry)
+        capOpenBoundaries(obj.geometry)
         obj.material = marbleMat
         obj.castShadow = true
         obj.receiveShadow = true

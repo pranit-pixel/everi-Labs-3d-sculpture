@@ -112,6 +112,7 @@ export class HandToCardFlowEngine {
           arcLift: -30 - s1 * 85,
           size: 1.5 + s3 * 2.1,
           rgb: this.palette[Math.floor(s4 * this.palette.length) % this.palette.length],
+          css: `rgb(${this.palette[Math.floor(s4 * this.palette.length) % this.palette.length]})`,
           pulsePhase: s1 * Math.PI * 2,
         })
       }
@@ -154,8 +155,11 @@ export class HandToCardFlowEngine {
    */
   render(cardStates, pivot, camera, timeSec, hideAll = false) {
     const ctx = this.ctx
+    const anyActive = !hideAll && cardStates.some((st) => st && st.flowProgress > 0.005)
+    if (!anyActive && this._wasEmpty) return
     ctx.clearRect(0, 0, this.width, this.height)
-    if (hideAll) return
+    this._wasEmpty = !anyActive
+    if (!anyActive) return
 
     for (let s = 0; s < this.streams.length; s++) {
       const { card, particles } = this.streams[s]
@@ -273,16 +277,19 @@ export class HandToCardFlowEngine {
         }
         if (alpha <= 0.015) continue
 
-        // Draw delicate light-blue velocity streak while flowing across screen
+        // Draw delicate light-blue velocity streak while flowing across screen.
+        // Colour strings are precomputed; alpha goes through globalAlpha so no
+        // strings are built per particle per frame (avoids GC hitches on scroll).
         if (inFlight > 0.15) {
           const ePrev = Math.max(0, e - 0.048)
           const invP = 1 - ePrev
           const prevX = invP * invP * ox + 2 * invP * ePrev * cx + ePrev * ePrev * tx
           const prevY = invP * invP * oy + 2 * invP * ePrev * cy + ePrev * ePrev * ty
+          ctx.globalAlpha = alpha * 0.38 * inFlight
           ctx.beginPath()
           ctx.moveTo(prevX, prevY)
           ctx.lineTo(px, py)
-          ctx.strokeStyle = `rgba(${pt.rgb}, ${(alpha * 0.38 * inFlight).toFixed(3)})`
+          ctx.strokeStyle = pt.css
           ctx.lineWidth = pt.size * 0.85
           ctx.lineCap = 'round'
           ctx.stroke()
@@ -290,11 +297,13 @@ export class HandToCardFlowEngine {
 
         // Draw luminous light-blue circular dot
         const r = pt.size * (0.85 + 0.35 * inFlight)
+        ctx.globalAlpha = Math.min(0.95, alpha)
         ctx.beginPath()
         ctx.arc(px, py, r, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(${pt.rgb}, ${Math.min(0.95, alpha).toFixed(3)})`
+        ctx.fillStyle = pt.css
         ctx.fill()
       }
+      ctx.globalAlpha = 1
     }
   }
 }
